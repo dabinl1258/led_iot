@@ -6,8 +6,6 @@
     holding buffers for the duration of a data transfer."
 )]
 
-use core::str::FromStr;
-
 use defmt::info;
 use embassy_executor::Spawner;
 use embassy_time::{Duration, Timer};
@@ -15,30 +13,21 @@ use esp_hal::clock::CpuClock;
 use esp_hal::timer::timg::TimerGroup;
 use {esp_backtrace as _, esp_println as _};
 
-//use blocking_network_stack::Stack;
-
 use esp_alloc as _;
 use esp_backtrace as _;
 #[cfg(target_arch = "riscv32")]
-use esp_hal::{
-    rng::Rng,
-    time::{self},
-};
-use esp_println::{print, println};
+use esp_hal::rng::Rng;
+use esp_println::println;
 
 use esp_radio::{
     Controller,
     wifi::{
-        ClientConfig, Interfaces, ModeConfig, ScanConfig, WifiController, WifiDevice, WifiEvent,
-        WifiStaState,
+        ClientConfig, ModeConfig, ScanConfig, WifiController, WifiDevice, WifiEvent, WifiStaState,
     },
 };
-use smoltcp::iface::{Interface, SocketSet, SocketStorage};
+use smoltcp::iface::{SocketSet, SocketStorage};
 
-use embassy_net::{
-    Config, IpAddress, IpEndpoint, Runner, Stack, StackResources,
-    tcp::client::{TcpClient, TcpClientState},
-};
+use embassy_net::{IpAddress, IpEndpoint, Runner, StackResources};
 
 use rust_mqtt::{
     buffer::AllocBuffer,
@@ -58,7 +47,7 @@ macro_rules! mk_static {
     }};
 }
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
-use embassy_sync::channel::{Channel, Receiver, Sender}; // Or ThreadModeRawMutex
+use embassy_sync::channel::Channel; // Or ThreadModeRawMutex
 
 static MESSAGE_CHANNEL: Channel<CriticalSectionRawMutex, u32, 8> = Channel::new();
 
@@ -147,7 +136,7 @@ async fn main(spawner: Spawner) -> ! {
         let mut tcp_socket =
             embassy_net::tcp::TcpSocket::new(stack, &mut tx_buffer, &mut rx_buffer);
         if let Err(e) = tcp_socket.connect(endpoint).await {
-            info!("not connect");
+            println!("not connect{:?}", e);
 
             Timer::after(Duration::from_secs(1)).await;
             continue;
@@ -435,7 +424,7 @@ async fn led_task(
         let r: u8 = (led_color >> 16) as u8;
         let g: u8 = (led_color >> 8) as u8;
         let b: u8 = (led_color >> 0) as u8;
-        let pulse_code = rgb2pulsecode(r,g,b);
+        let pulse_code = rgb2pulsecode(r, g, b);
         let transaction = channel.transmit(&pulse_code);
         channel = transaction
             .map_err(|err| {
